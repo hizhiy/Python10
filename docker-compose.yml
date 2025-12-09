@@ -1,0 +1,45 @@
+services:
+  # База даних з лабораторної роботи 7 (lab9)
+  db:
+    image: postgres:15-alpine
+    container_name: lab10_postgres_db
+    environment:
+      POSTGRES_USER: ford_user
+      POSTGRES_PASSWORD: ford_password
+      POSTGRES_DB: ford_autoshop
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # init.sql закоментовано, оскільки Django створює таблиці через міграції
+      # - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ford_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Django застосунок
+  web:
+    build: .
+    container_name: lab10_django_app
+    command: sh -c "python manage.py makemigrations && python manage.py migrate && python scripts/init_db_data.py && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DEBUG=1
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=ford_autoshop
+      - DB_USER=ford_user
+      - DB_PASSWORD=ford_password
+
+volumes:
+  postgres_data:
+
